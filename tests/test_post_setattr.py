@@ -128,6 +128,34 @@ def test_postset_preserves_explicit_none():
     assert old_values == [UNSET, None]
 
 
+def test_postset_runs_for_distinct_equal_values():
+    old_values = []
+    new_values = []
+
+    class EqualValue:
+        def __init__(self, value):
+            self.value = value
+
+        def __eq__(self, other):
+            return isinstance(other, EqualValue) and self.value == other.value
+
+    def post_set(member, object, old, new):
+        old_values.append(old)
+        new_values.append(new)
+
+    class A(Ators):
+        a = member().postset(PostSetAttr.CallMemberObjectOldNew(post_set))
+
+    a = A()
+    a.a = EqualValue(1)
+    a.a = EqualValue(1)
+
+    assert len(old_values) == 2
+    assert old_values[1].value == 1
+    assert new_values[1].value == 1
+    assert a.a is new_values[1]
+
+
 @pytest.mark.parametrize(
     "behavior, callable, expected, got",
     [(PostSetAttr.CallMemberObjectOldNew, lambda: 1, 4, 0)],

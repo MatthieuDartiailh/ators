@@ -285,6 +285,153 @@ def test_observer_not_called_when_value_unchanged():
     assert len(calls) == 2
 
 
+def test_observer_not_called_for_distinct_equal_values():
+    calls = []
+
+    class EqualValue:
+        def __init__(self, value):
+            self.value = value
+
+        def __eq__(self, other):
+            return isinstance(other, EqualValue) and self.value == other.value
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    observe(a, "a", calls.append)
+
+    old = EqualValue(1)
+    a.a = old
+    a.a = EqualValue(1)
+
+    assert len(calls) == 1
+    assert calls[0].oldvalue is UNSET
+    assert calls[0].newvalue is old
+
+    a.a = EqualValue(2)
+    assert len(calls) == 2
+    assert calls[1].oldvalue.value == 1
+    assert calls[1].newvalue.value == 2
+
+
+def test_ordinary_comparison_exception_does_not_interrupt_notification():
+    calls = []
+
+    class ComparisonBomb:
+        def __eq__(self, other):
+            raise ValueError("comparison bomb")
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    a.a = ComparisonBomb()
+    observe(a, "a", calls.append)
+
+    a.a = ComparisonBomb()
+
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    "exception_type",
+    [KeyboardInterrupt, SystemExit, GeneratorExit],
+)
+def test_base_exception_comparison_is_propagated_without_notification(exception_type):
+    calls = []
+
+    class InterruptingComparison:
+        def __eq__(self, other):
+            raise exception_type("comparison interrupt")
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    a.a = InterruptingComparison()
+    observe(a, "a", calls.append)
+
+    with pytest.raises(exception_type, match="comparison interrupt"):
+        a.a = InterruptingComparison()
+
+    assert calls == []
+
+
+def test_mixed_base_exception_group_comparison_is_propagated():
+    calls = []
+
+    class InterruptingComparison:
+        def __eq__(self, other):
+            raise BaseExceptionGroup(
+                "comparison interrupts",
+                [KeyboardInterrupt("stop"), ValueError("also failed")],
+            )
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    a.a = InterruptingComparison()
+    observe(a, "a", calls.append)
+
+    with pytest.raises(BaseExceptionGroup, match="comparison interrupts"):
+        a.a = InterruptingComparison()
+
+    assert calls == []
+
+
+def test_interrupt_from_comparison_result_bool_is_propagated():
+    calls = []
+
+    class InterruptingBool:
+        def __bool__(self):
+            raise KeyboardInterrupt("bool interrupt")
+
+    class InterruptingComparison:
+        def __eq__(self, other):
+            return InterruptingBool()
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    a.a = InterruptingComparison()
+    observe(a, "a", calls.append)
+
+    with pytest.raises(KeyboardInterrupt, match="bool interrupt"):
+        a.a = InterruptingComparison()
+
+    assert calls == []
+
+
+def test_comparison_is_not_run_without_observers():
+    comparisons = 0
+
+    class CountingComparison:
+        def __eq__(self, other):
+            nonlocal comparisons
+            comparisons += 1
+            return True
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    a.a = CountingComparison()
+    a.a = CountingComparison()
+
+    assert comparisons == 0
+
+    b = A()
+    b.a = CountingComparison()
+    observe(b, "a", lambda change: None)
+    disable_notifications(b)
+    b.a = CountingComparison()
+
+    assert comparisons == 0
+
+
 def test_observer_exception_in_callback():
     """Test that observer exception is raised to caller."""
 
