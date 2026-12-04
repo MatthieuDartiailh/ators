@@ -542,6 +542,30 @@ pub(crate) fn notify_member_change<'py>(
     // slots[0] is immutable after construction: no CS needed to get a reference to the pool.
     let pool = get_observer_pool(obj);
     let py = obj.py();
+
+    if !ObserverPool::has_observers(pool, member_name) {
+        return Ok(());
+    }
+
+    if let (Some(old), Some(new)) = (&oldvalue, &newvalue) {
+        match old.bind(py).eq(new.bind(py)) {
+            Ok(equal) => {
+                if equal {
+                    return Ok(());
+                }
+            }
+            Err(err) => {
+                // Ordinary comparison failures have traditionally meant "not equal"
+                // and should not prevent notification. Interrupt-like BaseException
+                // subclasses must instead propagate without swallowing or clearing
+                // the original exception.
+                if !err.is_instance_of::<pyo3::exceptions::PyException>(py) {
+                    return Err(err);
+                }
+            }
+        }
+    }
+
     let oldvalue = match oldvalue {
         Some(value) => value,
         None => crate::get_unset(py)?.unbind(),

@@ -97,6 +97,13 @@ always use ``UNSET`` for ``oldvalue``.
 An explicitly assigned ``None`` remains ``None`` and is distinct from
 ``UNSET``. The sentinel preserves its identity when copied or pickled.
 
+Observers skip a member notification when the stored old value and the new
+value are equal, whether or not they are the same object. Ordinary exceptions
+raised by value equality are treated as a comparison failure and do not suppress
+notification. Interrupt-like exceptions such as ``KeyboardInterrupt`` and
+``SystemExit`` propagate and prevent observer callbacks. Events and deletions
+always notify because they do not compare a stored old and new value.
+
 Supported Typing Constructs
 ----------------------------
 
