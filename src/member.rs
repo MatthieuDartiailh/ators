@@ -11,6 +11,7 @@ use crate::{
         AtorsBase, ReplaceSlotOutcome, get_slot, get_slot_owned, is_frozen, notify_member_change,
         replace_slot, set_slot,
     },
+    observers::ChangeKind,
     validators::{Coercer, TypeValidator, Validator, ValueValidator},
 };
 use pyo3::{
@@ -505,7 +506,18 @@ impl Member {
                 run_post_set(&self_, object, &old_on_write.as_ref(), &new)?;
             }
 
-            notify_member_change(object, &self_.name, old_on_write, Some(new.unbind()))?;
+            let change_type = if old_on_write.is_some() {
+                ChangeKind::Update
+            } else {
+                ChangeKind::Create
+            };
+            notify_member_change(
+                object,
+                &self_.name,
+                old_on_write,
+                Some(new.unbind()),
+                change_type,
+            )?;
         }
 
         Ok(())

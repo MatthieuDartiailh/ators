@@ -16,7 +16,7 @@ use crate::{
         AtorsBase,
         base::{get_observer_pool, notifications_enabled},
     },
-    observers::AtorsChange,
+    observers::{AtorsChange, ChangeKind},
 };
 
 /// Shared operation payload for ordered container mutations.
@@ -141,8 +141,14 @@ impl ContainerChange {
         newvalue: Py<PyAny>,
         operations: Vec<ContainerOperation>,
     ) -> PyClassInitializer<Self> {
-        PyClassInitializer::from(AtorsChange::new(object, member_name, oldvalue, newvalue))
-            .add_subclass(Self { operations })
+        PyClassInitializer::from(AtorsChange::new(
+            object,
+            member_name,
+            oldvalue,
+            newvalue,
+            ChangeKind::Container,
+        ))
+        .add_subclass(Self { operations })
     }
 }
 
