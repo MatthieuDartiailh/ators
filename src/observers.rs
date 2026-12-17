@@ -8,33 +8,104 @@
 /// Observer support for Ators objects.
 use pyo3::{
     Bound, Py, PyAny, PyErr, PyResult, Python, intern, pyclass, pymethods,
-    sync::critical_section::with_critical_section, types::PyAnyMethods,
+    sync::critical_section::with_critical_section,
+    types::{PyAnyMethods, PyString},
 };
 use std::{cell::UnsafeCell, collections::HashMap};
 
 use crate::class::base::AtorsBase;
 
-#[pyclass(module = "ators._ators", subclass, frozen, get_all)]
+#[derive(Clone, Copy, Debug)]
+pub(crate) enum ChangeKind {
+    Create,
+    Update,
+    Delete,
+    Event,
+    Container,
+}
+
+impl ChangeKind {
+    fn as_str(self) -> &'static str {
+        match self {
+            Self::Create => "create",
+            Self::Update => "update",
+            Self::Delete => "delete",
+            Self::Event => "event",
+            Self::Container => "container",
+        }
+    }
+}
+
+#[pyclass(module = "ators._ators", subclass, frozen)]
 #[derive(Debug)]
 pub struct AtorsChange {
     object: Py<AtorsBase>,
-    member_name: String,
+    name: String,
     oldvalue: Py<PyAny>,
-    newvalue: Py<PyAny>,
+    value: Py<PyAny>,
+    change_type: String,
 }
 
 impl AtorsChange {
     pub(crate) fn new(
         object: Py<AtorsBase>,
-        member_name: String,
+        name: String,
         oldvalue: Py<PyAny>,
-        newvalue: Py<PyAny>,
+        value: Py<PyAny>,
+        change_type: ChangeKind,
     ) -> Self {
         Self {
             object,
-            member_name,
+            name,
             oldvalue,
-            newvalue,
+            value,
+            change_type: change_type.as_str().to_string(),
+        }
+    }
+}
+
+#[pymethods]
+impl AtorsChange {
+    #[getter]
+    fn object(&self, py: Python) -> Py<AtorsBase> {
+        self.object.clone_ref(py)
+    }
+
+    #[getter]
+    fn name(&self) -> &str {
+        &self.name
+    }
+
+    #[getter]
+    fn oldvalue(&self, py: Python) -> Py<PyAny> {
+        self.oldvalue.clone_ref(py)
+    }
+
+    #[getter]
+    fn value(&self, py: Python) -> Py<PyAny> {
+        self.value.clone_ref(py)
+    }
+
+    /// Return the Atom-compatible change type.
+    #[getter]
+    #[pyo3(name = "type")]
+    fn change_type(&self) -> &str {
+        &self.change_type
+    }
+
+    fn __getitem__<'py>(
+        &self,
+        py: Python<'py>,
+        key: &Bound<'py, PyAny>,
+    ) -> PyResult<Bound<'py, PyAny>> {
+        let key_name: String = key.extract()?;
+        match key_name.as_str() {
+            "object" => Ok(self.object.bind(py).clone().into_any()),
+            "name" => Ok(PyString::new(py, &self.name).into_any()),
+            "oldvalue" => Ok(self.oldvalue.bind(py).clone().into_any()),
+            "value" => Ok(self.value.bind(py).clone().into_any()),
+            "type" => Ok(PyString::new(py, &self.change_type).into_any()),
+            _ => Err(pyo3::exceptions::PyKeyError::new_err(key_name)),
         }
     }
 }

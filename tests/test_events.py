@@ -164,7 +164,7 @@ def test_event_set_valid_notifies():
         clicked: Event[int]
 
     a = A()
-    observe(a, "clicked", lambda c: hits.append(c.newvalue))
+    observe(a, "clicked", lambda c: hits.append(c.value))
     a.clicked = 42
     assert hits == [42]
 
@@ -190,7 +190,7 @@ def test_event_set_invalid_does_not_notify():
         clicked: Event[int]
 
     a = A()
-    observe(a, "clicked", lambda c: hits.append(c.newvalue))
+    observe(a, "clicked", lambda c: hits.append(c.value))
     with pytest.raises((TypeError, ValueError)):
         a.clicked = "not an int"
     assert hits == []
@@ -204,7 +204,7 @@ def test_event_each_valid_set_notifies():
         clicked: Event[int]
 
     a = A()
-    observe(a, "clicked", lambda c: hits.append(c.newvalue))
+    observe(a, "clicked", lambda c: hits.append(c.value))
     a.clicked = 1
     a.clicked = 1  # same value — still notifies
     a.clicked = 1
@@ -222,7 +222,11 @@ def test_event_oldvalue_is_unset():
     observe(a, "clicked", changes.append)
     a.clicked = 7
     assert changes[0].oldvalue is UNSET
-    assert changes[0].newvalue == 7
+    assert changes[0].value == 7
+    assert changes[0].type == "event"
+    assert changes[0]["type"] == "event"
+    assert changes[0]["name"] == "clicked"
+    assert changes[0]["value"] == 7
 
 
 def test_event_notification_disabled_silently_skips():
@@ -233,7 +237,7 @@ def test_event_notification_disabled_silently_skips():
 
     a = A()
     hits = []
-    observe(a, "clicked", lambda c: hits.append(c.newvalue))
+    observe(a, "clicked", lambda c: hits.append(c.value))
 
     disable_notifications(a)
     # Setting an event while notifications are disabled must NOT raise.
@@ -273,7 +277,7 @@ def test_event_inherited_by_subclass():
     assert isinstance(Child.clicked, Event)
     c = Child()
     hits = []
-    observe(c, "clicked", lambda ch: hits.append(ch.newvalue))
+    observe(c, "clicked", lambda ch: hits.append(ch.value))
     c.clicked = 3
     assert hits == [3]
 
@@ -403,7 +407,7 @@ def test_observe_event_works():
         clicked: Event[int]
 
     a = A()
-    observe(a, "clicked", lambda c: hits.append(c.newvalue))
+    observe(a, "clicked", lambda c: hits.append(c.value))
     a.clicked = 10
     assert hits == [10]
 
@@ -413,7 +417,7 @@ def test_unobserve_event_stops_notifications():
     hits = []
 
     def cb(c):
-        hits.append(c.newvalue)
+        hits.append(c.value)
 
     class A(Ators, observable=True):
         clicked: Event[int]
@@ -639,7 +643,7 @@ def test_event_builder_append_value_validator():
 
     a = A()
     hits = []
-    observe(a, "clicked", lambda c: hits.append(c.newvalue))
+    observe(a, "clicked", lambda c: hits.append(c.value))
 
     a.clicked = 2
     assert hits == [2]

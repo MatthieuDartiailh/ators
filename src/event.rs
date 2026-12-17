@@ -8,6 +8,7 @@
 /// Core descriptor class defining Ators events and related utilities.
 use crate::{
     class::base::{AtorsBase, is_frozen, notify_member_change},
+    observers::ChangeKind,
     validators::{TypeValidator, Validator, ValueValidator},
 };
 use pyo3::{
@@ -134,7 +135,13 @@ impl Event {
         };
 
         // Notify observers — no value is stored.
-        notify_member_change(object, &self_.name, None, Some(new.unbind()))?;
+        notify_member_change(
+            object,
+            &self_.name,
+            None,
+            Some(new.unbind()),
+            ChangeKind::Event,
+        )?;
 
         Ok(())
     }

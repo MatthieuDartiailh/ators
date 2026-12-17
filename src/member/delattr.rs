@@ -27,9 +27,13 @@ impl DelattrBehavior {
     ) -> PyResult<()> {
         match self {
             Self::Slot {} => match crate::class::base::del_slot(object, member.index()) {
-                Ok(Some(old)) => {
-                    crate::class::base::notify_member_change(object, member.name(), Some(old), None)
-                }
+                Ok(Some(old)) => crate::class::base::notify_member_change(
+                    object,
+                    member.name(),
+                    Some(old),
+                    None,
+                    crate::observers::ChangeKind::Delete,
+                ),
                 Ok(None) => Ok(()),
                 Err(()) => Err(pyo3::exceptions::PyTypeError::new_err(format!(
                     "Cannot modify {} which is frozen.",

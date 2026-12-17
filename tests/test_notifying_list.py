@@ -206,8 +206,11 @@ def test_notifying_list_emits_container_change():
     assert type(changes[0]) is ContainerChange
     assert isinstance(changes[0], ContainerChange)
     assert changes[0].object is obj
-    assert changes[0].member_name == "items"
-    assert list(changes[0].newvalue) == [1, 2, 3]
+    assert changes[0].name == "items"
+    assert changes[0].type == "container"
+    assert changes[0]["name"] == "items"
+    assert changes[0]["type"] == "container"
+    assert list(changes[0].value) == [1, 2, 3]
     assert len(changes[0].operations) == 1
     operation = changes[0].operations[0]
     assert isinstance(operation, ContainerOperation.Added)
@@ -317,7 +320,7 @@ def test_notifying_list_batch_buffer_is_shared_across_mutations():
 
     assert len(changes) == 1
     assert type(changes[0]) is ContainerChange
-    assert list(changes[0].newvalue) == [0, 2]
+    assert list(changes[0].value) == [0, 2]
     assert len(changes[0].operations) == 3
 
 
@@ -354,7 +357,7 @@ def test_notifying_list_respects_parent_notification_controls():
     obj.items.append(5)
 
     assert len(changes) == 1
-    assert list(changes[0].newvalue) == [1, 2, 3, 4, 5]
+    assert list(changes[0].value) == [1, 2, 3, 4, 5]
 
 
 def test_notifying_list_member_validates_after_pickle_restore():
