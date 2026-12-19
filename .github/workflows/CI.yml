@@ -99,17 +99,16 @@ jobs:
           cargo llvm-cov show-env --cmd > env.bat
           call env.bat
           env
-          export CARGO_TARGET_DIR=$CARGO_LLVM_COV_TARGET_DIR
           export CARGO_INCREMENTAL=1
           cargo llvm-cov clean --workspace
           uv run -- maturin develop --uv
           uv run -- pytest tests --cov --cov-report xml
-          cargo llvm-cov report --lcov --output-path coverage.lcov
+          cargo llvm-cov report --codecov --output-path coverage.lcov
         shell: cmd
         if: startsWith(matrix.os, 'windows')
       - uses: codecov/codecov-action@v7
         with:
-          files: coverage.lcov,coverage.xml
+          files: codecov.json,coverage.xml
           name: ${{ matrix.os }}-${{ matrix.python-version }}
           token: ${{ secrets.CODECOV_TOKEN }}
 
