@@ -86,8 +86,7 @@ jobs:
           uv sync
       - name: Run coverage
         run: |
-          source <(cargo llvm-cov show-env --export-prefix)
-          export CARGO_TARGET_DIR=$CARGO_LLVM_COV_TARGET_DIR
+          source <(cargo llvm-cov show-env --sh)
           export CARGO_INCREMENTAL=1
           cargo llvm-cov clean --workspace
           uv run -- maturin develop --uv
@@ -99,7 +98,7 @@ jobs:
           cargo llvm-cov show-env --cmd > env.bat
           call env.bat
           env
-          export CARGO_INCREMENTAL=1
+          set CARGO_INCREMENTAL=1
           cargo llvm-cov clean --workspace
           uv run -- maturin develop --uv
           uv run -- pytest tests --cov --cov-report xml
