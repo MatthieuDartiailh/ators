@@ -87,11 +87,13 @@ jobs:
       - name: Run coverage
         run: |
           source <(cargo llvm-cov show-env --sh)
+          export CARGO_LLVM_COV_TARGET_DIR="${CARGO_TARGET_DIR:-$PWD/target}":
           export CARGO_INCREMENTAL=1
           cargo llvm-cov clean --workspace
           uv run -- maturin develop --uv
           uv run -- pytest tests --cov --cov-report xml -v
-          cargo llvm-cov report --lcov --output-path coverage.lcov
+          EXT_PATH=$(uv run python -c 'import ators._ators as m; print(m.__file__)' 2>/dev/null || uv run python -c 'import ators; print(ators.__file__)')
+    cargo llvm-cov report --lcov --output-path coverage.lcov --object "$EXT_PATH"
         if: startsWith(matrix.os, 'ubuntu') || startsWith(matrix.os, 'macos')
       - name: Run coverage
         run: |
