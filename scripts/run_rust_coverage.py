@@ -227,7 +227,7 @@ def run_local_coverage() -> None:
             clean_step = 'echo "Skipping cargo clean: target dir is missing CACHEDIR.TAG and has no stale llvm-cov artifacts" && '
         python_exe = active_python_executable()
         command = (
-            "source <(cargo llvm-cov show-env --export-prefix) && "
+            "source <(cargo llvm-cov show-env --sh) && "
             "export CARGO_TARGET_DIR=$CARGO_LLVM_COV_TARGET_DIR && "
             "export CARGO_INCREMENTAL=1 && "
             "export PYTHONPATH=${PYTHONPATH:+$PYTHONPATH:}$PWD && "
@@ -241,7 +241,7 @@ def run_local_coverage() -> None:
         )
 
     print("Coverage report written to:")
-    print(f"  - {REPO_ROOT / 'coverage.lcov'}")
+    print(f"  - {REPO_ROOT / 'codecov.json'}")
     print(f"  - {REPO_ROOT / 'coverage.xml'}")
 
 
