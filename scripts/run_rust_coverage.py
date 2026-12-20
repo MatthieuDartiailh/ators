@@ -228,6 +228,7 @@ def run_local_coverage() -> None:
         python_exe = active_python_executable()
         command = (
             "source <(cargo llvm-cov show-env --sh) && "
+            "export CARGO_TARGET_DIR=$CARGO_LLVM_COV_TARGET_DIR && "
             "export CARGO_INCREMENTAL=1 && "
             "export PYTHONPATH=${PYTHONPATH:+$PYTHONPATH:}$PWD && "
             f"{clean_step}"
