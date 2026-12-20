@@ -240,7 +240,7 @@ def run_local_coverage() -> None:
         )
 
     print("Coverage report written to:")
-    print(f"  - {REPO_ROOT / 'coverage.lcov'}")
+    print(f"  - {REPO_ROOT / 'codecov.json'}")
     print(f"  - {REPO_ROOT / 'coverage.xml'}")
 
 
