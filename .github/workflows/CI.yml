@@ -99,6 +99,7 @@ jobs:
           cargo llvm-cov show-env --cmd > env.bat
           call env.bat
           env
+          set CARGO_TARGET_DIR=$CARGO_LLVM_COV_TARGET_DIR
           set CARGO_INCREMENTAL=1
           cargo llvm-cov clean --workspace
           uv run -- maturin develop --uv
