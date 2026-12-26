@@ -92,8 +92,7 @@ jobs:
           cargo llvm-cov clean --workspace
           uv run -- maturin develop --uv
           uv run -- pytest tests --cov --cov-report xml -v
-          EXT_PATH=$(uv run python -c 'import ators._ators as m; print(m.__file__)' 2>/dev/null || uv run python -c 'import ators; print(ators.__file__)')
-    cargo llvm-cov report --lcov --output-path coverage.lcov --object "$EXT_PATH"
+    cargo llvm-cov report --lcov --output-path coverage.lcov
         if: startsWith(matrix.os, 'ubuntu') || startsWith(matrix.os, 'macos')
       - name: Run coverage
         run: |
