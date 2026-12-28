@@ -96,10 +96,9 @@ impl AtorsChange {
     fn __getitem__<'py>(
         &self,
         py: Python<'py>,
-        key: &Bound<'py, PyAny>,
+        key: &Bound<'py, PyString>,
     ) -> PyResult<Bound<'py, PyAny>> {
-        let key_name: String = key.extract()?;
-        match key_name.as_str() {
+        match key {
             "object" => Ok(self.object.bind(py).clone().into_any()),
             "name" => Ok(PyString::new(py, &self.name).into_any()),
             "oldvalue" => Ok(self.oldvalue.bind(py).clone().into_any()),
