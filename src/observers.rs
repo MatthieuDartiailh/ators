@@ -207,7 +207,7 @@ impl ObserverPool {
                             if target.is_none() {
                                 continue;
                             }
-                            if !removed && target.as_ptr() == callback.as_ptr() {
+                            if !removed && target.eq(callback)? {
                                 removed = true;
                                 continue;
                             }

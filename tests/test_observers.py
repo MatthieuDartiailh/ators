@@ -272,6 +272,118 @@ def test_dead_bound_method_prunes_empty_observer_entry():
     a.a = 2
 
 
+def test_live_bound_method_is_fired_and_can_be_unobserved():
+    class Recorder:
+        def __init__(self):
+            self.calls = []
+
+        def cb(self, change):
+            self.calls.append(change.value)
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    rec = Recorder()
+    observe(a, "a", rec.cb)
+
+    a.a = 1
+    assert rec.calls == [1]
+
+    unobserve(a, "a", rec.cb)
+    a.a = 2
+    assert rec.calls == [1]
+
+
+def test_bound_method_observer_errors_are_grouped():
+    class Recorder:
+        def cb(self, change):
+            raise RuntimeError("bound method failure")
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    rec = Recorder()
+    observe(a, "a", rec.cb)
+
+    with pytest.raises(ExceptionGroup) as err:
+        a.a = 1
+
+    assert len(err.value.exceptions) == 1
+    assert isinstance(err.value.exceptions[0], RuntimeError)
+
+
+def test_observer_add_prunes_dead_bound_methods():
+    class Recorder:
+        def __init__(self):
+            self.calls = []
+
+        def cb(self, change):
+            self.calls.append(change.value)
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    dead = Recorder()
+    observe(a, "a", dead.cb)
+    del dead
+    gc.collect()
+
+    live = Recorder()
+    observe(a, "a", live.cb)
+
+    a.a = 1
+    assert live.calls == [1]
+
+
+def test_unobserve_dead_bound_method_prunes_it():
+    class Recorder:
+        def cb(self, change):
+            raise AssertionError("dead observer callback was invoked")
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    rec = Recorder()
+    callback = rec.cb
+    observe(a, "a", callback)
+    del rec
+    gc.collect()
+
+    unobserve(a, "a", callback)
+    a.a = 1
+
+
+def test_unobserve_one_of_multiple_bound_methods():
+    class Recorder:
+        def __init__(self):
+            self.calls = []
+
+        def cb(self, change):
+            self.calls.append(change.value)
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    first = Recorder()
+    second = Recorder()
+    observe(a, "a", first.cb)
+    observe(a, "a", second.cb)
+
+    a.a = 1
+    assert first.calls == [1]
+    assert second.calls == [1]
+
+    unobserve(a, "a", first.cb)
+    a.a = 2
+    assert first.calls == [1]
+    assert second.calls == [1, 2]
+
+
 def test_observable_is_inherited():
     class A(Ators, observable=True):
         a = member()
