@@ -86,28 +86,43 @@ jobs:
           uv sync
       - name: Run coverage
         run: |
-          source <(cargo llvm-cov show-env --export-prefix)
-          export CARGO_TARGET_DIR=$CARGO_LLVM_COV_TARGET_DIR
+          source <(cargo llvm-cov show-env --sh)
+          export CARGO_TARGET_DIR="$(cargo metadata --format-version 1 --no-deps | uv run -- python -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
+          export CARGO_LLVM_COV_TARGET_DIR="$CARGO_TARGET_DIR"
+          export LLVM_PROFILE_FILE="$CARGO_TARGET_DIR/ators-%p-%m.profraw"
           export CARGO_INCREMENTAL=1
           cargo llvm-cov clean --workspace
           uv run -- maturin develop --uv
           uv run -- pytest tests --cov --cov-report xml -v
-          cargo llvm-cov report --lcov --output-path coverage.lcov
-        if: startsWith(matrix.os, 'ubuntu') || startsWith(matrix.os, 'macos')
+          ATORS_EXT=$(uv run -- python -c "import ators._ators as m; print(m.__file__)")
+          test -n "$(find "$CARGO_LLVM_COV_TARGET_DIR" -name '*.profraw' -print -quit)"
+          cargo llvm-cov report --lcov --output-path coverage.lcov --object "$ATORS_EXT"
+        if: startsWith(matrix.os, 'ubuntu')
+      - name: Run tests
+        run: |
+          uv run -- maturin develop --uv
+          uv run -- pytest tests -v
+        if: startsWith(matrix.os, 'macos')
       - name: Run coverage
         run: |
           cargo llvm-cov show-env --cmd > env.bat
           call env.bat
           env
-          export CARGO_TARGET_DIR=$CARGO_LLVM_COV_TARGET_DIR
-          export CARGO_INCREMENTAL=1
+          for /f "delims=" %%i in ('uv run -- python -c "import json,subprocess; print(json.loads(subprocess.check_output(['cargo','metadata','--format-version','1','--no-deps'], text=True))['target_directory'])"') do set "CARGO_TARGET_DIR=%%i"
+          set CARGO_LLVM_COV_TARGET_DIR=%CARGO_TARGET_DIR%
+          set LLVM_PROFILE_FILE=%CARGO_TARGET_DIR%\ators-%p-%m.profraw
+          set CARGO_INCREMENTAL=1
           cargo llvm-cov clean --workspace
           uv run -- maturin develop --uv
           uv run -- pytest tests --cov --cov-report xml
-          cargo llvm-cov report --lcov --output-path coverage.lcov
+          uv run -- python -c "import ators._ators as m; print(m.__file__)">ators_extension.txt
+          set /p ATORS_EXT=<ators_extension.txt
+          if not exist "%CARGO_LLVM_COV_TARGET_DIR%\ators-*.profraw" exit /b 1
+          cargo llvm-cov report --lcov --output-path coverage.lcov --object "%ATORS_EXT%"
         shell: cmd
         if: startsWith(matrix.os, 'windows')
       - uses: codecov/codecov-action@v7
+        if: startsWith(matrix.os, 'ubuntu') || startsWith(matrix.os, 'windows')
         with:
           files: coverage.lcov,coverage.xml
           name: ${{ matrix.os }}-${{ matrix.python-version }}
