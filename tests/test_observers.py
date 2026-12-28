@@ -254,6 +254,24 @@ def test_bound_method_uses_weakref_and_is_pruned_after_fire():
     assert calls == ["alive"]
 
 
+def test_dead_bound_method_prunes_empty_observer_entry():
+    class Recorder:
+        def cb(self, change):
+            raise AssertionError("dead observer callback was invoked")
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    rec = Recorder()
+    observe(a, "a", rec.cb)
+    del rec
+    gc.collect()
+
+    a.a = 1
+    a.a = 2
+
+
 def test_observable_is_inherited():
     class A(Ators, observable=True):
         a = member()
