@@ -97,7 +97,12 @@ jobs:
           ATORS_EXT=$(uv run -- python -c "import ators._ators as m; print(m.__file__)")
           test -n "$(find "$CARGO_LLVM_COV_TARGET_DIR" -name '*.profraw' -print -quit)"
           cargo llvm-cov report --lcov --output-path coverage.lcov --object "$ATORS_EXT"
-        if: startsWith(matrix.os, 'ubuntu') || startsWith(matrix.os, 'macos')
+        if: startsWith(matrix.os, 'ubuntu')
+      - name: Run tests
+        run: |
+          uv run -- maturin develop --uv
+          uv run -- pytest tests -v
+        if: startsWith(matrix.os, 'macos')
       - name: Run coverage
         run: |
           cargo llvm-cov show-env --cmd > env.bat
@@ -117,6 +122,7 @@ jobs:
         shell: cmd
         if: startsWith(matrix.os, 'windows')
       - uses: codecov/codecov-action@v7
+        if: startsWith(matrix.os, 'ubuntu') || startsWith(matrix.os, 'windows')
         with:
           files: coverage.lcov,coverage.xml
           name: ${{ matrix.os }}-${{ matrix.python-version }}
