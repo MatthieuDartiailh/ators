@@ -3,6 +3,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import subprocess
@@ -159,8 +160,20 @@ def run_local_coverage() -> None:
         ).stdout
         coverage_env = parse_llvm_cov_env(show_env, clean_env)
         coverage_env = add_repo_to_pythonpath(coverage_env)
-        coverage_env["CARGO_TARGET_DIR"] = coverage_env.get(
-            "CARGO_LLVM_COV_TARGET_DIR", str(REPO_ROOT / "target")
+        metadata = json.loads(
+            subprocess.run(
+                ["cargo", "metadata", "--format-version", "1", "--no-deps"],
+                cwd=REPO_ROOT,
+                check=True,
+                capture_output=True,
+                text=True,
+                env=coverage_env,
+            ).stdout
+        )
+        coverage_env["CARGO_TARGET_DIR"] = metadata["target_directory"]
+        coverage_env["CARGO_LLVM_COV_TARGET_DIR"] = coverage_env["CARGO_TARGET_DIR"]
+        coverage_env["LLVM_PROFILE_FILE"] = str(
+            Path(coverage_env["CARGO_TARGET_DIR"]) / "ators-%p-%m.profraw"
         )
         coverage_env["CARGO_INCREMENTAL"] = "1"
         target_dir = REPO_ROOT / "target"
@@ -249,12 +262,17 @@ def run_local_coverage() -> None:
         python_exe = active_python_executable()
         command = (
             "source <(cargo llvm-cov show-env --sh) && "
-            'export CARGO_TARGET_DIR="${CARGO_LLVM_COV_TARGET_DIR:-$PWD/target}" && '
+            'export CARGO_TARGET_DIR="$(cargo metadata --format-version 1 --no-deps | '
+            f"{python_exe}"
+            ' -c \'import json,sys; print(json.load(sys.stdin)[\"target_directory\"])\')" && '
+            'export CARGO_LLVM_COV_TARGET_DIR="$CARGO_TARGET_DIR" && '
+            'export LLVM_PROFILE_FILE="$CARGO_TARGET_DIR/ators-%p-%m.profraw" && '
             "export CARGO_INCREMENTAL=1 && "
             "export PYTHONPATH=${PYTHONPATH:+$PYTHONPATH:}$PWD && "
             f"{clean_step}"
             f"{python_exe} -m maturin develop && "
             f"{python_exe} -m pytest tests --cov --cov-report xml -v && "
+            'test -n "$(find "$CARGO_LLVM_COV_TARGET_DIR" -name "*.profraw" -print -quit)" && '
             "ATORS_EXT=$("
             f"{python_exe}"
             ' -c "import ators._ators as m; print(m.__file__)") && '
