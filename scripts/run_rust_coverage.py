@@ -205,8 +205,29 @@ def run_local_coverage() -> None:
             check=True,
             env=coverage_env,
         )
+        extension_path = subprocess.run(
+            [
+                python_exe,
+                "-c",
+                "import ators._ators as m; print(m.__file__)",
+            ],
+            cwd=REPO_ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+            env=coverage_env,
+        ).stdout.strip()
         subprocess.run(
-            ["cargo", "llvm-cov", "report", "--lcov", "--output-path", "coverage.lcov"],
+            [
+                "cargo",
+                "llvm-cov",
+                "report",
+                "--lcov",
+                "--output-path",
+                "coverage.lcov",
+                "--object",
+                extension_path,
+            ],
             cwd=REPO_ROOT,
             check=True,
             env=coverage_env,
@@ -228,13 +249,15 @@ def run_local_coverage() -> None:
         python_exe = active_python_executable()
         command = (
             "source <(cargo llvm-cov show-env --sh) && "
-            "export CARGO_TARGET_DIR=$CARGO_LLVM_COV_TARGET_DIR && "
             "export CARGO_INCREMENTAL=1 && "
             "export PYTHONPATH=${PYTHONPATH:+$PYTHONPATH:}$PWD && "
             f"{clean_step}"
             f"{python_exe} -m maturin develop && "
             f"{python_exe} -m pytest tests --cov --cov-report xml -v && "
-            "cargo llvm-cov report --lcov --output-path coverage.lcov"
+            "ATORS_EXT=$("
+            f"{python_exe}"
+            ' -c "import ators._ators as m; print(m.__file__)") && '
+            'cargo llvm-cov report --lcov --output-path coverage.lcov --object "$ATORS_EXT"'
         )
         subprocess.run(
             ["bash", "-lc", command], cwd=REPO_ROOT, check=True, env=clean_env
