@@ -90,6 +90,9 @@ jobs:
           export CARGO_TARGET_DIR="$(cargo metadata --format-version 1 --no-deps | uv run -- python -c 'import json,sys; print(json.load(sys.stdin)["target_directory"])')"
           export CARGO_LLVM_COV_TARGET_DIR="$CARGO_TARGET_DIR"
           export LLVM_PROFILE_FILE="$CARGO_TARGET_DIR/ators-%p-%m.profraw"
+          if [[ "$RUNNER_OS" == "macOS" ]]; then
+            export RUSTFLAGS="${RUSTFLAGS:+$RUSTFLAGS }-C link-arg=-Wl,-sectalign,__DATA,__llvm_prf_cnts,0x4000 -C link-arg=-Wl,-sectalign,__DATA,__llvm_prf_bits,0x4000 -C link-arg=-Wl,-sectalign,__DATA,__llvm_prf_data,0x4000"
+          fi
           export CARGO_INCREMENTAL=1
           cargo llvm-cov clean --workspace
           uv run -- maturin develop --uv
@@ -97,12 +100,7 @@ jobs:
           ATORS_EXT=$(uv run -- python -c "import ators._ators as m; print(m.__file__)")
           test -n "$(find "$CARGO_LLVM_COV_TARGET_DIR" -name '*.profraw' -print -quit)"
           cargo llvm-cov report --lcov --output-path coverage.lcov --object "$ATORS_EXT"
-        if: startsWith(matrix.os, 'ubuntu')
-      - name: Run tests
-        run: |
-          uv run -- maturin develop --uv
-          uv run -- pytest tests -v
-        if: startsWith(matrix.os, 'macos')
+        if: startsWith(matrix.os, 'ubuntu') || startsWith(matrix.os, 'macos')
       - name: Run coverage
         run: |
           cargo llvm-cov show-env --cmd > env.bat
@@ -122,7 +120,7 @@ jobs:
         shell: cmd
         if: startsWith(matrix.os, 'windows')
       - uses: codecov/codecov-action@v7
-        if: startsWith(matrix.os, 'ubuntu') || startsWith(matrix.os, 'windows')
+        if: startsWith(matrix.os, 'ubuntu') || startsWith(matrix.os, 'macos') || startsWith(matrix.os, 'windows')
         with:
           files: coverage.lcov,coverage.xml
           name: ${{ matrix.os }}-${{ matrix.python-version }}
