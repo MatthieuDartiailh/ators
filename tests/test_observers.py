@@ -59,14 +59,25 @@ def test_observe_and_unobserve():
     assert len(calls) == 1
     assert isinstance(calls[0], AtorsChange)
     assert calls[0].object is a
-    assert calls[0].member_name == "a"
+    assert calls[0].name == "a"
+    assert calls[0].type == "create"
     assert calls[0].oldvalue is UNSET
-    assert calls[0].newvalue == 1
+    assert calls[0].value == 1
+    assert calls[0]["object"] is a
+    assert calls[0]["name"] == "a"
+    assert calls[0]["type"] == "create"
+    assert calls[0]["oldvalue"] is UNSET
+    assert calls[0]["value"] == 1
+    assert not hasattr(calls[0], "member_name")
+    assert not hasattr(calls[0], "newvalue")
+    with pytest.raises(KeyError):
+        calls[0]["unknown"]
 
     a.a = 2
     assert len(calls) == 2
+    assert calls[1].type == "update"
     assert calls[1].oldvalue == 1
-    assert calls[1].newvalue == 2
+    assert calls[1].value == 2
 
     unobserve(a, "a", callback)
     a.a = 3
@@ -87,9 +98,10 @@ def test_observer_notified_when_member_deleted():
 
     assert len(changes) == 1
     assert changes[0].object is a
-    assert changes[0].member_name == "a"
+    assert changes[0].name == "a"
+    assert changes[0].type == "delete"
     assert changes[0].oldvalue == 1
-    assert changes[0].newvalue is UNSET
+    assert changes[0].value is UNSET
 
     del a.a
     assert len(changes) == 1
@@ -128,7 +140,8 @@ def test_none_value_is_distinct_from_unset():
     a.a = None
 
     assert changes[0].oldvalue is UNSET
-    assert changes[0].newvalue is None
+    assert changes[0].value is None
+    assert changes[0].type == "create"
 
 
 def test_observe_fails_for_non_observable():
@@ -254,7 +267,7 @@ def test_observable_is_inherited():
 
     b = B()
     hits = []
-    observe(b, "a", lambda change: hits.append(change.newvalue))
+    observe(b, "a", lambda change: hits.append(change.value))
     b.a = 5
     assert hits == [5]
 
@@ -351,7 +364,7 @@ def test_observer_with_type_validated_member():
     a.value = 42
     assert len(calls) == 1
     assert calls[0].object is a
-    assert calls[0].member_name == "value"
+    assert calls[0].name == "value"
 
     # Invalid type should raise before observer is called
     with pytest.raises((TypeError, ValueError)):

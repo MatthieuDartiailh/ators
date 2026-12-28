@@ -19,7 +19,7 @@ use crate::containers::{NotifyingList, NotifyingMap};
 use crate::event::{Event, EventCustomizationTool};
 use crate::get_type_mutability_map;
 use crate::member::{Member, MemberCustomizationTool, member_coerce_init};
-use crate::observers::{AtorsChange, ObserverPool};
+use crate::observers::{AtorsChange, ChangeKind, ObserverPool};
 use crate::utils::Mutability;
 
 /// Resolve the class for a given object, which may be either an instance or a class.
@@ -527,6 +527,7 @@ pub(crate) fn notify_member_change<'py>(
     member_name: &str,
     oldvalue: Option<Py<PyAny>>,
     newvalue: Option<Py<PyAny>>,
+    change_type: ChangeKind,
 ) -> PyResult<()> {
     // Fast path: check is_observable without a critical section.
     // is_observable is set once at construction and never mutated.
@@ -557,6 +558,7 @@ pub(crate) fn notify_member_change<'py>(
             member_name.to_string(),
             oldvalue,
             newvalue,
+            change_type,
         ),
     )?;
     let errors = ObserverPool::fire(pool, member_name, &change)?;

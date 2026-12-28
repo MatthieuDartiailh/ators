@@ -89,9 +89,13 @@ observer changes. Compare it by identity::
    observe(item, "value", lambda change: print(change.oldvalue is UNSET))
    item.value = None
 
+Change notifications expose both direct attributes (``type``, ``object``, ``name``,
+``oldvalue``, and ``value``) and Atom-compatible subscription keys with the same
+names (for example, ``change["name"]``).
+
 The first assignment passes ``UNSET`` as the pre/post-set ``current`` or
 ``old`` argument and as the observer's ``oldvalue``. Deleting a stored member
-passes ``UNSET`` as ``newvalue``. Events, which never have a stored old value,
+passes ``UNSET`` as ``value``. Events, which never have a stored old value,
 always use ``UNSET`` for ``oldvalue``.
 
 An explicitly assigned ``None`` remains ``None`` and is distinct from
