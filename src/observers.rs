@@ -98,7 +98,8 @@ impl AtorsChange {
         py: Python<'py>,
         key: &Bound<'py, PyString>,
     ) -> PyResult<Bound<'py, PyAny>> {
-        match key {
+        let key_name: String = key.extract()?;
+        match key_name.as_str() {
             "object" => Ok(self.object.bind(py).clone().into_any()),
             "name" => Ok(PyString::new(py, &self.name).into_any()),
             "oldvalue" => Ok(self.oldvalue.bind(py).clone().into_any()),
