@@ -207,7 +207,7 @@ impl ObserverPool {
                             if target.is_none() {
                                 continue;
                             }
-                            if !removed && target.as_ptr() == callback.as_ptr() {
+                            if !removed && target.eq(callback)? {
                                 removed = true;
                                 continue;
                             }
@@ -222,6 +222,31 @@ impl ObserverPool {
                 }
             }
             Ok(())
+        })
+    }
+
+    pub(crate) fn has_observers<'py>(pool: &Bound<'py, ObserverPool>, member_name: &str) -> bool {
+        let py = pool.py();
+        with_critical_section(pool.as_any(), || {
+            let callbacks = unsafe { &mut *pool.get().callbacks.get() };
+            let Some(observers) = callbacks.get_mut(member_name) else {
+                return false;
+            };
+
+            observers.retain(|observer| match observer {
+                ObserverCallback::Callable { .. } => true,
+                ObserverCallback::WeakMethod { weak_method } => weak_method
+                    .bind(py)
+                    .call0()
+                    .map(|target| !target.is_none())
+                    .unwrap_or(true),
+            });
+            if observers.is_empty() {
+                callbacks.remove(member_name);
+                false
+            } else {
+                true
+            }
         })
     }
 

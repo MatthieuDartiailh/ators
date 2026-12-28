@@ -254,6 +254,136 @@ def test_bound_method_uses_weakref_and_is_pruned_after_fire():
     assert calls == ["alive"]
 
 
+def test_dead_bound_method_prunes_empty_observer_entry():
+    class Recorder:
+        def cb(self, change):
+            raise AssertionError("dead observer callback was invoked")
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    rec = Recorder()
+    observe(a, "a", rec.cb)
+    del rec
+    gc.collect()
+
+    a.a = 1
+    a.a = 2
+
+
+def test_live_bound_method_is_fired_and_can_be_unobserved():
+    class Recorder:
+        def __init__(self):
+            self.calls = []
+
+        def cb(self, change):
+            self.calls.append(change.value)
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    rec = Recorder()
+    observe(a, "a", rec.cb)
+
+    a.a = 1
+    assert rec.calls == [1]
+
+    unobserve(a, "a", rec.cb)
+    a.a = 2
+    assert rec.calls == [1]
+
+
+def test_bound_method_observer_errors_are_grouped():
+    class Recorder:
+        def cb(self, change):
+            raise RuntimeError("bound method failure")
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    rec = Recorder()
+    observe(a, "a", rec.cb)
+
+    with pytest.raises(ExceptionGroup) as err:
+        a.a = 1
+
+    assert len(err.value.exceptions) == 1
+    assert isinstance(err.value.exceptions[0], RuntimeError)
+
+
+def test_observer_add_prunes_dead_bound_methods():
+    class Recorder:
+        def __init__(self):
+            self.calls = []
+
+        def cb(self, change):
+            self.calls.append(change.value)
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    dead = Recorder()
+    observe(a, "a", dead.cb)
+    del dead
+    gc.collect()
+
+    live = Recorder()
+    observe(a, "a", live.cb)
+
+    a.a = 1
+    assert live.calls == [1]
+
+
+def test_unobserve_dead_bound_method_prunes_it():
+    class Recorder:
+        def cb(self, change):
+            raise AssertionError("dead observer callback was invoked")
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    rec = Recorder()
+    callback = rec.cb
+    observe(a, "a", callback)
+    del rec
+    gc.collect()
+
+    unobserve(a, "a", callback)
+    a.a = 1
+
+
+def test_unobserve_one_of_multiple_bound_methods():
+    class Recorder:
+        def __init__(self):
+            self.calls = []
+
+        def cb(self, change):
+            self.calls.append(change.value)
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    first = Recorder()
+    second = Recorder()
+    observe(a, "a", first.cb)
+    observe(a, "a", second.cb)
+
+    a.a = 1
+    assert first.calls == [1]
+    assert second.calls == [1]
+
+    unobserve(a, "a", first.cb)
+    a.a = 2
+    assert first.calls == [1]
+    assert second.calls == [1, 2]
+
+
 def test_observable_is_inherited():
     class A(Ators, observable=True):
         a = member()
@@ -296,6 +426,153 @@ def test_observer_not_called_when_value_unchanged():
     # Setting a different value triggers again
     a.a = 2
     assert len(calls) == 2
+
+
+def test_observer_not_called_for_distinct_equal_values():
+    calls = []
+
+    class EqualValue:
+        def __init__(self, value):
+            self.value = value
+
+        def __eq__(self, other):
+            return isinstance(other, EqualValue) and self.value == other.value
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    observe(a, "a", calls.append)
+
+    old = EqualValue(1)
+    a.a = old
+    a.a = EqualValue(1)
+
+    assert len(calls) == 1
+    assert calls[0].oldvalue is UNSET
+    assert calls[0].value is old
+
+    a.a = EqualValue(2)
+    assert len(calls) == 2
+    assert calls[1].oldvalue.value == 1
+    assert calls[1].value.value == 2
+
+
+def test_ordinary_comparison_exception_does_not_interrupt_notification():
+    calls = []
+
+    class ComparisonBomb:
+        def __eq__(self, other):
+            raise ValueError("comparison bomb")
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    a.a = ComparisonBomb()
+    observe(a, "a", calls.append)
+
+    a.a = ComparisonBomb()
+
+    assert len(calls) == 1
+
+
+@pytest.mark.parametrize(
+    "exception_type",
+    [KeyboardInterrupt, SystemExit, GeneratorExit],
+)
+def test_base_exception_comparison_is_propagated_without_notification(exception_type):
+    calls = []
+
+    class InterruptingComparison:
+        def __eq__(self, other):
+            raise exception_type("comparison interrupt")
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    a.a = InterruptingComparison()
+    observe(a, "a", calls.append)
+
+    with pytest.raises(exception_type, match="comparison interrupt"):
+        a.a = InterruptingComparison()
+
+    assert calls == []
+
+
+def test_mixed_base_exception_group_comparison_is_propagated():
+    calls = []
+
+    class InterruptingComparison:
+        def __eq__(self, other):
+            raise BaseExceptionGroup(
+                "comparison interrupts",
+                [KeyboardInterrupt("stop"), ValueError("also failed")],
+            )
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    a.a = InterruptingComparison()
+    observe(a, "a", calls.append)
+
+    with pytest.raises(BaseExceptionGroup, match="comparison interrupts"):
+        a.a = InterruptingComparison()
+
+    assert calls == []
+
+
+def test_interrupt_from_comparison_result_bool_is_propagated():
+    calls = []
+
+    class InterruptingBool:
+        def __bool__(self):
+            raise KeyboardInterrupt("bool interrupt")
+
+    class InterruptingComparison:
+        def __eq__(self, other):
+            return InterruptingBool()
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    a.a = InterruptingComparison()
+    observe(a, "a", calls.append)
+
+    with pytest.raises(KeyboardInterrupt, match="bool interrupt"):
+        a.a = InterruptingComparison()
+
+    assert calls == []
+
+
+def test_comparison_is_not_run_without_observers():
+    comparisons = 0
+
+    class CountingComparison:
+        def __eq__(self, other):
+            nonlocal comparisons
+            comparisons += 1
+            return True
+
+    class A(Ators, observable=True):
+        a = member()
+
+    a = A()
+    a.a = CountingComparison()
+    a.a = CountingComparison()
+
+    assert comparisons == 0
+
+    b = A()
+    b.a = CountingComparison()
+    observe(b, "a", lambda change: None)
+    disable_notifications(b)
+    b.a = CountingComparison()
+
+    assert comparisons == 0
 
 
 def test_observer_exception_in_callback():
