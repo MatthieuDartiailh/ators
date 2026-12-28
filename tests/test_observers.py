@@ -320,12 +320,12 @@ def test_observer_not_called_for_distinct_equal_values():
 
     assert len(calls) == 1
     assert calls[0].oldvalue is UNSET
-    assert calls[0].newvalue is old
+    assert calls[0].value is old
 
     a.a = EqualValue(2)
     assert len(calls) == 2
     assert calls[1].oldvalue.value == 1
-    assert calls[1].newvalue.value == 2
+    assert calls[1].value.value == 2
 
 
 def test_ordinary_comparison_exception_does_not_interrupt_notification():
