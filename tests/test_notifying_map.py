@@ -198,10 +198,12 @@ def test_notifying_map_emits_change_events_and_batches():
 
     assert len(changes) == 2
     assert isinstance(changes[0], ContainerChange)
-    assert list(changes[0].newvalue) == ["a"]
+    assert changes[0].type == "container"
+    assert changes[0]["type"] == "container"
+    assert list(changes[0].value) == ["a"]
     assert isinstance(changes[0].operations[0], ContainerOperation.Added)
     assert changes[0].operations[0].payload == ("a", 1)
-    assert list(changes[1].newvalue) == ["a", "b"]
+    assert list(changes[1].value) == ["a", "b"]
 
     with obj.items.batched_notifications():
         obj.items.move("a", None)
@@ -209,7 +211,7 @@ def test_notifying_map_emits_change_events_and_batches():
 
     assert len(changes) == 3
     assert isinstance(changes[-1], ContainerChange)
-    assert list(changes[-1].newvalue) == ["a"]
+    assert list(changes[-1].value) == ["a"]
 
 
 def test_notifying_map_setitem_existing_key_emits_replaced_operation():
@@ -352,7 +354,7 @@ def test_notifying_map_batch_buffer_is_shared_across_mutations():
 
     assert len(changes) == 1
     assert isinstance(changes[0], ContainerChange)
-    assert list(changes[0].newvalue) == ["a", "b"]
+    assert list(changes[0].value) == ["a", "b"]
     assert len(changes[0].operations) == 3
 
 
@@ -370,7 +372,7 @@ def test_notifying_map_respects_parent_notification_controls():
     obj.items.add("d", 4)
 
     assert len(changes) == 1
-    assert list(changes[0].newvalue) == ["a", "b", "c", "d"]
+    assert list(changes[0].value) == ["a", "b", "c", "d"]
 
 
 def test_notifying_map_forbidden_in_non_observable_class():
